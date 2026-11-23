@@ -73,6 +73,15 @@ const midiOk = eff[0].t === 0 && eff[0].d === 0.25 && eff[1].t === 0.25 && Strin
 console.log(`${midiOk ? 'ok  ' : 'FAIL'} quantize + MIDI header`);
 if (!midiOk) failed++;
 
+// Drums: the pitch names the drum, so transpose must not move it, and MIDI puts it on channel 10.
+{
+  const kit = normalizeProject({ tracks: [{ instrument: 'flute', notes: [{ t: 0, d: 0.2, p: 60 }] }, { instrument: 'drums', transpose: 12, notes: [{ t: 0, d: 0.1, p: 36 }] }] });
+  const bytes = Array.from(buildMidi(kit));
+  const drumsOk = effectiveNotes(kit, kit.tracks[1])[0].p === 36 && bytes.some((b, i) => b === 0x99 && bytes[i + 1] === 36) && bytes.some((b, i) => b === 0x90 && bytes[i + 1] === 60);
+  console.log(`${drumsOk ? 'ok  ' : 'FAIL'} drums ignore transpose and go to MIDI channel 10`);
+  if (!drumsOk) failed++;
+}
+
 // Latency: two takes sung to a 120 bpm click, both recorded 80 ms late with human jitter.
 {
   const jitter = () => (Math.random() - 0.5) * 0.04;

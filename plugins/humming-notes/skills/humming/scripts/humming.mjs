@@ -23,7 +23,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { buildMidi, defaultProject, normalizeProject, GM_NAMES, SOUNDFONTS } from './shared.mjs';
+import { buildMidi, defaultProject, normalizeProject, isKnownInstrument, GM_NAMES, SOUNDFONTS } from './shared.mjs';
 import { trackPitch, analyzeTake, measureLatency } from './analyze.mjs';
 import { pickLang, translator } from './i18n.mjs';
 
@@ -607,7 +607,7 @@ function cliSetNotes(args) {
       throw new Error(t('set.badNote', { note: JSON.stringify(n) }));
     }
   }
-  if (typeof args.instrument === 'string' && args.instrument !== 'voice' && !GM_NAMES.includes(args.instrument)) {
+  if (typeof args.instrument === 'string' && !isKnownInstrument(args.instrument)) {
     throw new Error(t('set.badInstrument', { name: args.instrument }));
   }
   // Input is in project time; notes are stored relative to the take.

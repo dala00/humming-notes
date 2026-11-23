@@ -10,7 +10,7 @@ A Claude Code skill (plugin) for making music by humming.
 2. The take is converted to notes (MIDI-like) for the instrument you chose
 3. Overdub the next part while the earlier ones play
 4. Ask Claude to "clean it up" and it re-reads how your pitch actually moved and converts the take again, carefully. With "Draft recording" on, the takes stay as your own voice and you ask Claude to "convert them all" at the end, so it can compare every part
-5. Ask Claude for changes such as "make it a bass" or "add a harmony"
+5. Ask Claude for changes such as "make it a bass", "add a harmony" or "add drums"
 6. Export MP3 / WAV / MIDI
 
 The page also lets you switch sample sets, add reverb and pan each part; exports include all of it.
