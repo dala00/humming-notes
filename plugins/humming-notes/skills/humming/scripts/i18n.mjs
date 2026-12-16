@@ -195,6 +195,9 @@ const en = {
   'lat.tooSmall': 'The offset is under 10 ms, so nothing was changed.',
   'lat.applied': 'Applied: latencyMs = {latency}, shifted tracks: {tracks}',
   'lat.noTracks': 'none (already cleaned up)',
+
+  // Not in the dropdown (it cannot be hummed), so it is not filled in from INSTRUMENT_CHOICES below.
+  'inst.drums': 'Drums',
 };
 
 const ja = {
@@ -410,6 +413,7 @@ const ja = {
   'inst.shamisen': '三味線',
   'inst.steel_drums': 'スティールドラム',
   'inst.voice': '生声（録音そのまま）',
+  'inst.drums': 'ドラム',
   'sf.MusyngKite': '高音質（MusyngKite）',
   'sf.FluidR3_GM': '標準（FluidR3）',
   'sf.FatBoy': 'FatBoy',

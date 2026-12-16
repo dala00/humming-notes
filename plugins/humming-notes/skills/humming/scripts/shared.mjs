@@ -52,8 +52,12 @@ export function instrumentLabel(name) {
   return hit ? hit[1] : name;
 }
 
+// The one unpitched instrument, synthesized by the page. A note's pitch picks the drum, using the
+// General MIDI percussion keys: 36 kick, 37 side stick, 38 snare, 42 closed hi-hat, 46 open hi-hat.
+export const DRUMS = 'drums';
+
 export function isKnownInstrument(name) {
-  return name === 'voice' || GM_NAMES.includes(name);
+  return name === 'voice' || name === DRUMS || GM_NAMES.includes(name);
 }
 
 export function defaultProject(name = 'humming') {
@@ -153,7 +157,8 @@ export function effectiveNotes(project, track) {
     }
     if (end <= 0) return;
     if (t < 0) t = 0;
-    const p = clamp(n.p + (track.transpose || 0), 0, 127);
+    // A drum note's pitch is which drum it is, so transposing would swap the kit around.
+    const p = clamp(n.p + (track.instrument === DRUMS ? 0 : track.transpose || 0), 0, 127);
     let v = n.v == null ? 0.8 : n.v;
     const h = track.humanize || 0;
     if (h) {
@@ -225,9 +230,12 @@ export function buildMidi(project) {
     if (tr.mute) continue;
     const notes = effectiveNotes(project, tr);
     if (!notes.length) continue;
-    if (ch % 16 === 9) ch++; // channel 10 is percussion
-    const channel = ch % 16;
-    ch++;
+    let channel = 9; // channel 10 is percussion
+    if (tr.instrument !== DRUMS) {
+      if (ch % 16 === 9) ch++;
+      channel = ch % 16;
+      ch++;
+    }
     let program = GM_NAMES.indexOf(tr.instrument);
     if (program < 0) program = tr.instrument === 'voice' ? 53 : 0;
     const events = [];

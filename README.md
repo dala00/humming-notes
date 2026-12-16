@@ -10,7 +10,7 @@ A Claude Code skill (plugin) for making music by humming.
 2. The take is converted to notes (MIDI-like) for the instrument you chose
 3. Overdub the next part while the earlier ones play
 4. Ask Claude to "clean it up" and it re-reads how your pitch actually moved and converts the take again, carefully. With "Draft recording" on, the takes stay as your own voice and you ask Claude to "convert them all" at the end, so it can compare every part
-5. Ask Claude for changes such as "make it a bass" or "add a harmony"
+5. Ask Claude for changes such as "make it a bass", "add a harmony" or "add drums"
 6. Export MP3 / WAV / MIDI
 
 The page also lets you switch sample sets, add reverb and pan each part; exports include all of it.
@@ -31,7 +31,7 @@ Then tell Claude Code "I want to make a song by humming" or run `/humming-notes:
 
 - Node.js 18 or later (no npm packages needed)
 - A browser such as Chrome or Edge, and a microphone. Headphones are recommended for overdubbing
-- Instrument samples are fetched once from [midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts) (MusyngKite and others) and cached in `~/.cache/humming-notes/`
+- Instrument samples are fetched once from [midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts) (MusyngKite and others) and cached in `~/.cache/humming-notes/`. Drums are the exception: they are synthesized by the page, and no drum samples are downloaded
 
 ## Language
 
@@ -74,3 +74,4 @@ The code in this repository is released under the [MIT License](LICENSE).
 
 - `web/vendor/lame.min.js` is [lamejs](https://github.com/zhuker/lamejs) 1.2.1, a JavaScript port of the [LAME](https://lame.sourceforge.net) MP3 encoder, licensed under the LGPL. It is bundled unmodified, with its license texts in the same folder.
 - Instrument samples come from [midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts) and are downloaded at run time, not included here. Each set has its own license: FluidR3 is CC BY 3.0, MusyngKite and FatBoy are CC BY-SA 3.0. Check those terms before publishing music made with them.
+- Drums play with a simple synthesized kit. No drum samples are included or downloaded, because we have not found a kit with a clearly stated license. If you want sampled drums, ask Claude: it explains where a kit can be fetched from and what is known about its terms, and puts it in `~/.cache/humming-notes/soundfonts/drums/` only if you agree. You can also put your own samples there, named `<MIDI note number>.mp3`.

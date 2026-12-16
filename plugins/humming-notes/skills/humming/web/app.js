@@ -1,6 +1,7 @@
 import {
   SOUNDFONTS,
   INSTRUMENT_CHOICES,
+  DRUMS,
   isKnownInstrument,
   normalizeProject,
   effectiveNotes,
@@ -35,7 +36,6 @@ const COLORS = ['#5ab0ff', '#ff8a5a', '#7fd88f', '#e07be0', '#ffd24d', '#5ad8d0'
 const EXPORT_RATE = 44100;
 const MASTER_GAIN = 1.6;
 const REVERB_GAIN = 4;
-
 let project = null;
 let baseMtime = null;
 let songDir = null; // folder the loaded project came from
@@ -286,9 +286,11 @@ function refreshMaster() {
 }
 
 const sampleMidi = (midi) => Math.min(108, Math.max(21, midi));
+// Where a sample lives under /sf/. A drum kit, if one was added, is the same whichever sample set is chosen.
+const sampleKey = (instrument, midi) => `${instrument === DRUMS ? 'kit' : project.soundfont}/${instrument}/${midi}`;
 
 function loadSample(instrument, midi) {
-  const key = `${project.soundfont}/${instrument}/${midi}`;
+  const key = sampleKey(instrument, midi);
   if (samples.has(key)) return Promise.resolve();
   if (failedInstruments.has(instrument)) {
     samples.set(key, null);
@@ -303,7 +305,8 @@ function loadSample(instrument, midi) {
           if (!res.ok) throw new Error(await res.text());
           samples.set(key, await decodeCtx.decodeAudioData(await res.arrayBuffer()));
         } catch {
-          failedInstruments.add(instrument);
+          // Drums normally have no samples (the kit is optional), so that is not worth a warning.
+          if (instrument !== DRUMS) failedInstruments.add(instrument);
           samples.set(key, null);
         }
         sampleJobs.delete(key);
@@ -337,7 +340,9 @@ async function preload() {
       failedInstruments.add(tr.instrument);
       continue;
     }
-    const pitches = new Set(effectiveNotes(project, tr).map((n) => sampleMidi(n.p)));
+    // Drum samples are one per key, so they are never pitch-shifted from a neighbour.
+    const drums = tr.instrument === DRUMS;
+    const pitches = new Set(effectiveNotes(project, tr).map((n) => (drums ? n.p : sampleMidi(n.p))));
     for (const p of pitches) jobs.push(loadSample(tr.instrument, p));
   }
   if (jobs.length) {
@@ -349,11 +354,104 @@ async function preload() {
   }
 }
 
+// One second of white noise per audio context, for the drum sounds. Seeded, so playback and export match.
+const noiseBuffers = new WeakMap();
+function noiseBuffer(actx) {
+  let buf = noiseBuffers.get(actx);
+  if (!buf) {
+    buf = actx.createBuffer(1, actx.sampleRate, actx.sampleRate);
+    const d = buf.getChannelData(0);
+    let seed = 20240229;
+    for (let i = 0; i < d.length; i++) {
+      seed = (Math.imul(seed, 1664525) + 1013904223) | 0;
+      d[i] = seed / 2147483648;
+    }
+    noiseBuffers.set(actx, buf);
+  }
+  return buf;
+}
+
+// The pitch picks the drum (General MIDI percussion keys). Plays a small synthesized kit (unknown keys
+// are a closed hi-hat), or the sample for that key, whole, when a kit has been added on this machine.
+function playDrum(actx, dest, midi, when, vel) {
+  const buf = samples.get(sampleKey(DRUMS, midi));
+  if (buf) {
+    const g = actx.createGain();
+    g.gain.value = vel;
+    const src = actx.createBufferSource();
+    src.buffer = buf;
+    src.connect(g).connect(dest);
+    src.start(when);
+    return src;
+  }
+  const srcs = [];
+  const osc = (type, freq) => {
+    const o = actx.createOscillator();
+    o.type = type;
+    o.frequency.value = freq;
+    return o;
+  };
+  const noise = () => {
+    const s = actx.createBufferSource();
+    s.buffer = noiseBuffer(actx);
+    s.loop = true;
+    return s;
+  };
+  const filter = (type, freq, q = 0.7) => {
+    const f = actx.createBiquadFilter();
+    f.type = type;
+    f.frequency.value = freq;
+    f.Q.value = q;
+    return f;
+  };
+  // One decaying burst: source -> optional filter -> envelope.
+  const burst = (src, peak, attack, decay, filt) => {
+    const g = actx.createGain();
+    g.gain.setValueAtTime(0, when);
+    g.gain.linearRampToValueAtTime(peak * vel, when + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, when + attack + decay);
+    (filt ? src.connect(filt) : src).connect(g).connect(dest);
+    src.start(when);
+    src.stop(when + attack + decay + 0.02);
+    srcs.push(src);
+  };
+  if (midi === 35 || midi === 36) {
+    // Kick: a low thump that drops in pitch, with a puff of air on top.
+    const o = osc('sine', 95);
+    o.frequency.setValueAtTime(95, when);
+    o.frequency.exponentialRampToValueAtTime(46, when + 0.09);
+    burst(o, 0.5, 0.006, 0.26);
+    burst(noise(), 0.25, 0.008, 0.07, filter('lowpass', 350));
+  } else if (midi === 37) {
+    // Side stick: a dry woody tick.
+    burst(osc('triangle', 1720), 0.22, 0.001, 0.03);
+    burst(osc('triangle', 480), 0.18, 0.001, 0.04);
+    burst(noise(), 0.3, 0.001, 0.02, filter('bandpass', 2400, 1.5));
+  } else if (midi === 38 || midi === 40) {
+    burst(osc('triangle', 190), 0.4, 0.002, 0.09);
+    burst(noise(), 0.45, 0.002, 0.16, filter('highpass', 1500));
+  } else {
+    burst(noise(), 0.3, 0.004, midi === 46 ? 0.3 : 0.06, filter('highpass', 7500));
+  }
+  return {
+    stop() {
+      for (const s of srcs) {
+        try {
+          s.stop();
+        } catch {
+          /* already stopped */
+        }
+      }
+    },
+  };
+}
+
 function playNote(actx, dest, instrument, midi, when, dur, vel) {
+  if (instrument === DRUMS) return playDrum(actx, dest, midi, when, vel);
   const g = actx.createGain();
   g.connect(dest);
   const sm = sampleMidi(midi);
-  const buf = samples.get(`${project.soundfont}/${instrument}/${sm}`);
+  const buf = samples.get(sampleKey(instrument, sm));
   const release = 0.25;
   const hold = Math.max(dur, 0.03);
   let src;

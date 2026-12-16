@@ -10,7 +10,7 @@
 2. 指定した楽器のノート（MIDI 相当）に変換される
 3. それを鳴らしながら別のパートを重ね録りする
 4. Claude に「清書して」と頼むと、歌った音程の動きを読み直して丁寧に変換し直す。「下書き録音」をオンにすると生声のまま重ねていき、最後に「まとめて変換して」で全パートを見比べて変換できる
-5. Claude に「ベースにして」「ハモリを足して」などと頼んで整える
+5. Claude に「ベースにして」「ハモリを足して」「ドラムを入れて」などと頼んで整える
 6. MP3 / WAV / MIDI に書き出す
 
 音源セットの切り替え、リバーブ、パートごとの左右の定位もページで調整でき、書き出しにも反映されます。
@@ -31,7 +31,7 @@
 
 - Node.js 18 以上（追加の npm パッケージは不要）
 - Chrome / Edge などのブラウザとマイク。重ね録りはヘッドホン推奨
-- 楽器の音色は初回だけ [midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts)（MusyngKite ほか）から取得し、`~/.cache/humming-notes/` にキャッシュします
+- 楽器の音色は初回だけ [midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts)（MusyngKite ほか）から取得し、`~/.cache/humming-notes/` にキャッシュします。ドラムだけは例外で、ページが合成した音で鳴らし、サンプルは取得しません
 
 ## 言語
 
@@ -74,3 +74,4 @@ node plugins/humming-notes/skills/humming/scripts/humming.mjs serve --open
 
 - `web/vendor/lame.min.js` は MP3 エンコーダーの [lamejs](https://github.com/zhuker/lamejs) 1.2.1（[LAME](https://lame.sourceforge.net) の JavaScript 移植）で、LGPL です。無改変で同梱し、ライセンス文書を同じフォルダに置いています。
 - 楽器の音色は [midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts) から実行時に取得するもので、このリポジトリには含まれません。音源セットごとにライセンスがあります。FluidR3 は CC BY 3.0、MusyngKite と FatBoy は CC BY-SA 3.0 です。これらの音源で作った曲を公開する前に、その条件を確認してください。
+- ドラムは簡易な合成音で鳴ります。ライセンスが明記されたドラムキットが見つかっていないため、ドラムのサンプルは同梱も取得もしません。サンプルで鳴らしたいときは Claude に頼んでください。取得元とその条件についてわかっていることを説明し、同意があった場合だけ `~/.cache/humming-notes/soundfonts/drums/` に配置します。自分で用意したサンプルを `<MIDI ノート番号>.mp3` という名前で置くこともできます。
