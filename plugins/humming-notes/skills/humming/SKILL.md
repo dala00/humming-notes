@@ -122,7 +122,7 @@ node "${CLAUDE_SKILL_DIR}/scripts/humming.mjs" status
 
 - ノートの `t` は開始秒、`d` は長さ秒、`p` は MIDI ノート番号（60 = 中央のド）、`v` は強さ 0〜1。1 拍は `60 / bpm` 秒。
 - **楽器名**は General MIDI の名前（`scripts/shared.mjs` の `GM_NAMES` にある 128 種）。よく使うもの: `acoustic_grand_piano` `electric_piano_1` `music_box` `vibraphone` `marimba` `church_organ` `accordion` `acoustic_guitar_nylon` `acoustic_guitar_steel` `electric_guitar_clean` `distortion_guitar` `acoustic_bass` `electric_bass_finger` `synth_bass_1` `violin` `cello` `string_ensemble_1` `choir_aahs` `trumpet` `trombone` `alto_sax` `clarinet` `flute` `ocarina` `whistle` `lead_1_square` `lead_2_sawtooth` `pad_2_warm` `koto` `shamisen` `steel_drums`。一覧にない名前を書くと簡易シンセ音になる。
-- 音色は初回だけネットから取得し `~/.cache/humming-notes/` にキャッシュする。オフラインで未取得の楽器は簡易シンセ音になる。
+- 音色は初回だけネットから取得し `~/.cache/humming-notes/` にキャッシュする。オフラインで未取得の楽器は簡易シンセ音になる。ドラムだけは取得しない（下の「ドラム」を参照）。
 
 ### よくある依頼と編集
 
@@ -146,13 +146,30 @@ node "${CLAUDE_SKILL_DIR}/scripts/humming.mjs" status
 
 ### ドラム
 
-`instrument` を `drums` にしたトラックはドラムになる。音源のダウンロードはなく、ページが合成した静かめのキットで鳴る。鼻歌からは作れないので、Claude が `project.json` にトラックを足して打ち込む（ページの楽器一覧には出ないが、作ったトラックは「ドラム」と表示される）。
+`instrument` を `drums` にしたトラックはドラムになる。音はページが合成する簡易なキットで、何も取得しない。鼻歌からは作れないので、Claude が `project.json` にトラックを足して打ち込む（ページの楽器一覧には出ないが、作ったトラックは「ドラム」と表示される）。
 
-- ノートの `p` が太鼓の種類を決める（General MIDI のパーカッション番号）: `36` キック、`37` サイドスティック（リムを「カッ」と鳴らす静かなスネア）、`38` スネア、`42` クローズドハイハット、`46` オープンハイハット。ほかの番号はクローズドハイハットになる。
+- ノートの `p` が太鼓の種類を決める（General MIDI のパーカッション番号）: `36` キック、`37` サイドスティック（リムを「カッ」と鳴らす静かなスネア）、`38` スネア、`42` クローズドハイハット、`46` オープンハイハット。合成音にあるのはこの 5 種類だけで、ほかの番号はクローズドハイハットの音になる。クラッシュやタムなどは下の「ドラムのサンプルを入れる」をしてから使う。
 - `d` は音に影響しない（0.1 程度でよい）。強弱は `v` でつける。`transpose` は効かない。
 - 小節の頭は `(小節番号 - 1) × beatsPerBar × 60 / bpm` 秒。ほかのパートが止まる箇所（ブレイク）ではドラムも止めるのが普通なので、打ち込む前に既存トラックのノートがない区間を調べる。
 - ハイハットは表拍を強め、裏拍を弱めにし、`humanize` 0.3 前後で機械っぽさを減らす。
 - MIDI 書き出しではチャンネル 10 に入る。
+
+#### ドラムのサンプルを入れる（頼まれたときだけ）
+
+本物のドラムキットのサンプルは、このプラグインに含まれず、自動でも取得しない。`~/.cache/humming-notes/soundfonts/drums/` に `<MIDI ノート番号>.mp3`（例: `36.mp3`）を置くと、その番号だけ合成音の代わりにサンプルが鳴る（どの音源セットを選んでいても同じ）。ユーザーが自分で用意した音を同じ名前で置いてもよい。
+
+「ドラムの音をリアルにして」「合成音だと物足りない」「クラッシュやタムも使いたい」と言われたら、次の順で進める。勝手には取得しない。
+
+1. 取得元とライセンスの状況を伝えて、取得してよいか確認する。取得元は [paulrosen/midi-js-soundfonts](https://github.com/paulrosen/midi-js-soundfonts) の MusyngKite パーカッション（abcjs 用のキット）。**出どころもライセンスも明記されていない**ので、その音を使った曲を公開・配布してよいかは保証できない。
+2. 同意が得られたら取得して配置する。ファイルは 1 音ずつで、URL は `https://paulrosen.github.io/midi-js-soundfonts/MusyngKite/percussion-mp3/<音名><オクターブ>.mp3`。音名は `C Db D Eb E F Gb G Ab A Bb B`、オクターブは `floor(番号 / 12) - 1`（`36` → `C2`、`38` → `D2`、`42` → `Gb2`）。番号 `28`〜`87` がある。まとめて取得するには:
+
+   ```bash
+   node -e "const fs=require('fs'),path=require('path'),N=['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'],dir=path.join(require('os').homedir(),'.cache','humming-notes','soundfonts','drums');fs.mkdirSync(dir,{recursive:true});(async()=>{for(let m=28;m<=87;m++){const r=await fetch('https://paulrosen.github.io/midi-js-soundfonts/MusyngKite/percussion-mp3/'+N[m%12]+(Math.floor(m/12)-1)+'.mp3');if(r.ok)fs.writeFileSync(path.join(dir,m+'.mp3'),Buffer.from(await r.arrayBuffer()));else console.log('skip',m,r.status)}})()"
+   ```
+
+3. ページを再読み込みしてもらう（サーバーの再起動は不要）。合成音とサンプルでは音量も鳴り方も違うので、聞いてもらってトラックの `volume` を調整する。使う番号は全部そろえる（一部だけ置くと、ない番号だけ合成音になって混ざる）。
+
+元に戻すには `drums` フォルダを消してページを再読み込みする。
 
 ## 音作り（リアルに聞かせる）
 

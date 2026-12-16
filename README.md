@@ -31,7 +31,7 @@ Then tell Claude Code "I want to make a song by humming" or run `/humming-notes:
 
 - Node.js 18 or later (no npm packages needed)
 - A browser such as Chrome or Edge, and a microphone. Headphones are recommended for overdubbing
-- Instrument samples are fetched once from [midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts) (MusyngKite and others) and cached in `~/.cache/humming-notes/`
+- Instrument samples are fetched once from [midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts) (MusyngKite and others) and cached in `~/.cache/humming-notes/`. Drums are the exception: they are synthesized by the page, and no drum samples are downloaded
 
 ## Language
 
@@ -74,3 +74,4 @@ The code in this repository is released under the [MIT License](LICENSE).
 
 - `web/vendor/lame.min.js` is [lamejs](https://github.com/zhuker/lamejs) 1.2.1, a JavaScript port of the [LAME](https://lame.sourceforge.net) MP3 encoder, licensed under the LGPL. It is bundled unmodified, with its license texts in the same folder.
 - Instrument samples come from [midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts) and are downloaded at run time, not included here. Each set has its own license: FluidR3 is CC BY 3.0, MusyngKite and FatBoy are CC BY-SA 3.0. Check those terms before publishing music made with them.
+- Drums play with a simple synthesized kit. No drum samples are included or downloaded, because we have not found a kit with a clearly stated license. If you want sampled drums, ask Claude: it explains where a kit can be fetched from and what is known about its terms, and puts it in `~/.cache/humming-notes/soundfonts/drums/` only if you agree. You can also put your own samples there, named `<MIDI note number>.mp3`.

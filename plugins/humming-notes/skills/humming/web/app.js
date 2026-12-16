@@ -36,7 +36,6 @@ const COLORS = ['#5ab0ff', '#ff8a5a', '#7fd88f', '#e07be0', '#ffd24d', '#5ad8d0'
 const EXPORT_RATE = 44100;
 const MASTER_GAIN = 1.6;
 const REVERB_GAIN = 4;
-
 let project = null;
 let baseMtime = null;
 let songDir = null; // folder the loaded project came from
@@ -287,9 +286,11 @@ function refreshMaster() {
 }
 
 const sampleMidi = (midi) => Math.min(108, Math.max(21, midi));
+// Where a sample lives under /sf/. A drum kit, if one was added, is the same whichever sample set is chosen.
+const sampleKey = (instrument, midi) => `${instrument === DRUMS ? 'kit' : project.soundfont}/${instrument}/${midi}`;
 
 function loadSample(instrument, midi) {
-  const key = `${project.soundfont}/${instrument}/${midi}`;
+  const key = sampleKey(instrument, midi);
   if (samples.has(key)) return Promise.resolve();
   if (failedInstruments.has(instrument)) {
     samples.set(key, null);
@@ -304,7 +305,8 @@ function loadSample(instrument, midi) {
           if (!res.ok) throw new Error(await res.text());
           samples.set(key, await decodeCtx.decodeAudioData(await res.arrayBuffer()));
         } catch {
-          failedInstruments.add(instrument);
+          // Drums normally have no samples (the kit is optional), so that is not worth a warning.
+          if (instrument !== DRUMS) failedInstruments.add(instrument);
           samples.set(key, null);
         }
         sampleJobs.delete(key);
@@ -334,12 +336,13 @@ async function preload() {
       jobs.push(loadTake(tr));
       continue;
     }
-    if (tr.instrument === DRUMS) continue; // synthesized, nothing to fetch
     if (!isKnownInstrument(tr.instrument)) {
       failedInstruments.add(tr.instrument);
       continue;
     }
-    const pitches = new Set(effectiveNotes(project, tr).map((n) => sampleMidi(n.p)));
+    // Drum samples are one per key, so they are never pitch-shifted from a neighbour.
+    const drums = tr.instrument === DRUMS;
+    const pitches = new Set(effectiveNotes(project, tr).map((n) => (drums ? n.p : sampleMidi(n.p))));
     for (const p of pitches) jobs.push(loadSample(tr.instrument, p));
   }
   if (jobs.length) {
@@ -368,8 +371,19 @@ function noiseBuffer(actx) {
   return buf;
 }
 
-// A small soft kit. The pitch picks the drum (General MIDI percussion keys); unknown keys are a closed hi-hat.
+// The pitch picks the drum (General MIDI percussion keys). Plays a small synthesized kit (unknown keys
+// are a closed hi-hat), or the sample for that key, whole, when a kit has been added on this machine.
 function playDrum(actx, dest, midi, when, vel) {
+  const buf = samples.get(sampleKey(DRUMS, midi));
+  if (buf) {
+    const g = actx.createGain();
+    g.gain.value = vel;
+    const src = actx.createBufferSource();
+    src.buffer = buf;
+    src.connect(g).connect(dest);
+    src.start(when);
+    return src;
+  }
   const srcs = [];
   const osc = (type, freq) => {
     const o = actx.createOscillator();
@@ -437,7 +451,7 @@ function playNote(actx, dest, instrument, midi, when, dur, vel) {
   const g = actx.createGain();
   g.connect(dest);
   const sm = sampleMidi(midi);
-  const buf = samples.get(`${project.soundfont}/${instrument}/${sm}`);
+  const buf = samples.get(sampleKey(instrument, sm));
   const release = 0.25;
   const hold = Math.max(dur, 0.03);
   let src;

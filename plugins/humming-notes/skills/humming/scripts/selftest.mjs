@@ -171,7 +171,9 @@ if (!midiOk) failed++;
   const script = path.join(path.dirname(fileURLToPath(import.meta.url)), 'humming.mjs');
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'humming-selftest-'));
   const port = 4300 + Math.floor(Math.random() * 500);
-  const server = spawn(process.execPath, [script, 'serve', '--port', String(port)], { cwd, stdio: ['ignore', 'pipe', 'inherit'] });
+  // A home folder of its own, so the sample cache starts empty.
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'humming-selftest-home-'));
+  const server = spawn(process.execPath, [script, 'serve', '--port', String(port)], { cwd, env: { ...process.env, HOME: home, USERPROFILE: home }, stdio: ['ignore', 'pipe', 'inherit'] });
   const expect = (ok, name, detail = '') => {
     console.log(`${ok ? 'ok  ' : 'FAIL'} songs: ${name}${ok || !detail ? '' : ` (${detail})`}`);
     if (!ok) failed++;
@@ -234,12 +236,23 @@ if (!midiOk) failed++;
     expect((await songs()) === 'default,renamed,second song', 'list after copy and rename');
     expect((await post({ action: 'open', folder: '../x' })).status === 404, 'unknown song is refused');
     expect(fs.readFileSync(path.join(root, '.current'), 'utf8') === 'renamed', 'last opened song is remembered');
+
+    // Drum samples: never downloaded, served only once someone has put them in the cache.
+    const kit = path.join(home, '.cache', 'humming-notes', 'soundfonts', 'drums');
+    const drum = () => fetch(`${base}/sf/kit/drums/36.mp3`);
+    const missing = await drum();
+    expect(missing.status === 404 && !fs.existsSync(kit), 'no drum kit unless one was added', String(missing.status));
+    fs.mkdirSync(kit, { recursive: true });
+    fs.writeFileSync(path.join(kit, '36.mp3'), new Uint8Array([4, 5, 6]));
+    const placed = await drum();
+    expect(placed.status === 200 && (await placed.arrayBuffer()).byteLength === 3, 'a drum kit put in the cache is served', String(placed.status));
   } catch (e) {
     expect(false, 'server test', e.message);
   } finally {
     server.kill();
     await new Promise((r) => (server.exitCode != null ? r() : server.on('exit', r)));
     fs.rmSync(cwd, { recursive: true, force: true });
+    fs.rmSync(home, { recursive: true, force: true });
   }
 }
 

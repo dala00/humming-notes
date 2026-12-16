@@ -31,7 +31,7 @@
 
 - Node.js 18 以上（追加の npm パッケージは不要）
 - Chrome / Edge などのブラウザとマイク。重ね録りはヘッドホン推奨
-- 楽器の音色は初回だけ [midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts)（MusyngKite ほか）から取得し、`~/.cache/humming-notes/` にキャッシュします
+- 楽器の音色は初回だけ [midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts)（MusyngKite ほか）から取得し、`~/.cache/humming-notes/` にキャッシュします。ドラムだけは例外で、ページが合成した音で鳴らし、サンプルは取得しません
 
 ## 言語
 
@@ -74,3 +74,4 @@ node plugins/humming-notes/skills/humming/scripts/humming.mjs serve --open
 
 - `web/vendor/lame.min.js` は MP3 エンコーダーの [lamejs](https://github.com/zhuker/lamejs) 1.2.1（[LAME](https://lame.sourceforge.net) の JavaScript 移植）で、LGPL です。無改変で同梱し、ライセンス文書を同じフォルダに置いています。
 - 楽器の音色は [midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts) から実行時に取得するもので、このリポジトリには含まれません。音源セットごとにライセンスがあります。FluidR3 は CC BY 3.0、MusyngKite と FatBoy は CC BY-SA 3.0 です。これらの音源で作った曲を公開する前に、その条件を確認してください。
+- ドラムは簡易な合成音で鳴ります。ライセンスが明記されたドラムキットが見つかっていないため、ドラムのサンプルは同梱も取得もしません。サンプルで鳴らしたいときは Claude に頼んでください。取得元とその条件についてわかっていることを説明し、同意があった場合だけ `~/.cache/humming-notes/soundfonts/drums/` に配置します。自分で用意したサンプルを `<MIDI ノート番号>.mp3` という名前で置くこともできます。

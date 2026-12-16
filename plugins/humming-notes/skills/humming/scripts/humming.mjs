@@ -23,7 +23,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { buildMidi, defaultProject, normalizeProject, isKnownInstrument, GM_NAMES, SOUNDFONTS } from './shared.mjs';
+import { buildMidi, defaultProject, normalizeProject, isKnownInstrument, DRUMS, GM_NAMES, SOUNDFONTS } from './shared.mjs';
 import { trackPitch, analyzeTake, measureLatency } from './analyze.mjs';
 import { pickLang, translator } from './i18n.mjs';
 
@@ -148,6 +148,11 @@ function ensureSoundfont(set, name) {
   }
   return sfJobs.get(key);
 }
+
+// Drum samples are never downloaded. A kit is used only if someone put it in <cache>/drums/ as
+// <midi>.mp3, one file per General MIDI percussion key (SKILL.md says how); without it the page
+// synthesizes the drums.
+const DRUM_DIR = path.join(SF_CACHE, DRUMS);
 
 // ---------------------------------------------------------------- server
 
@@ -387,6 +392,8 @@ function serve(args) {
       // --- instrument samples (downloaded once, then cached on disk)
       const sf = p.match(/^\/sf\/([A-Za-z0-9_]+)\/([a-z0-9_]+)\/(\d+)\.mp3$/);
       if (sf && req.method === 'GET') {
+        // Left uncached by the browser, so a kit added or removed later is noticed on reload.
+        if (sf[2] === DRUMS) return sendFile(res, path.join(DRUM_DIR, `${sf[3]}.mp3`));
         try {
           const sfDir = await ensureSoundfont(sf[1], sf[2]);
           return sendFile(res, path.join(sfDir, `${sf[3]}.mp3`), { 'Cache-Control': 'max-age=86400' });
